@@ -1,0 +1,79 @@
+const BASE = import.meta.env.VITE_API_URL || '';
+
+export const getToken = () => localStorage.getItem('qm_token');
+export const setToken = (t) => (t ? localStorage.setItem('qm_token', t) : localStorage.removeItem('qm_token'));
+export const apiBase = BASE;
+
+async function request(path, { method = 'GET', body, raw = false } = {}) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let res;
+  try {
+    res = await fetch(BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  } catch {
+    throw new Error('Impossible de joindre le serveur. Vérifiez que le backend est démarré.');
+  }
+
+  if (res.status === 401 && token) {
+    setToken(null);
+    window.dispatchEvent(new Event('qm:logout'));
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = new Error(data.message || `Erreur ${res.status}`);
+    err.status = res.status;
+    err.details = data.details;
+    throw err;
+  }
+  if (raw) return res;
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+/** Message lisible à partir d'une erreur API (détails de validation inclus). */
+export function errorMessage(err) {
+  if (err?.details?.length) {
+    return err.details.map((d) => (d.path ? `${d.path} : ${d.message}` : d.message)).join(' · ');
+  }
+  return err?.message || 'Une erreur est survenue';
+}
+
+export const api = {
+  auth: {
+    register: (b) => request('/api/auth/register', { method: 'POST', body: b }),
+    login: (b) => request('/api/auth/login', { method: 'POST', body: b }),
+    me: () => request('/api/auth/me'),
+  },
+  quizzes: {
+    list: () => request('/api/quizzes'),
+    listPublic: () => request('/api/quizzes/public'),
+    get: (id) => request(`/api/quizzes/${id}`),
+    create: (b) => request('/api/quizzes', { method: 'POST', body: b }),
+    update: (id, b) => request(`/api/quizzes/${id}`, { method: 'PUT', body: b }),
+    remove: (id) => request(`/api/quizzes/${id}`, { method: 'DELETE' }),
+    duplicate: (id) => request(`/api/quizzes/${id}/duplicate`, { method: 'POST' }),
+  },
+  ai: {
+    generate: (b) => request('/api/ai/generate-quiz', { method: 'POST', body: b }),
+    regenerate: (b) => request('/api/ai/regenerate-question', { method: 'POST', body: b }),
+  },
+  sessions: {
+    create: (quizId) => request('/api/sessions', { method: 'POST', body: { quizId } }),
+    list: () => request('/api/sessions'),
+    pinInfo: (pin) => request(`/api/sessions/pin/${encodeURIComponent(pin)}`),
+    results: (id) => request(`/api/sessions/${id}/results`),
+    async downloadCsv(id, pin) {
+      const res = await request(`/api/sessions/${id}/export.csv`, { raw: true });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `resultats-${pin}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    },
+  },
+};
