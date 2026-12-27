@@ -166,6 +166,45 @@ la partie. Les résultats sont enregistrés en base à la fin de la partie.
 Mots de passe hachés (bcrypt), JWT, en-têtes `helmet`, CORS restreint à `CLIENT_URL`, limitation de débit
 sur l'authentification et sur l'IA, validation de toutes les entrées (zod), clés uniquement via `.env`.
 
+## Forfaits enseignants et paiement Konnect
+
+Les crédits IA comptent les questions validées et retournées, pas les tokens du modèle : Gratuit (20/mois),
+Pro (200/mois, 5 TND) et Pro Max (500/mois, 10 TND). Les quotas sont contrôlés côté serveur et les générations
+échouées libèrent leur réservation. Un paiement validé active le forfait pour un mois ; le renouvellement est
+manuel. Un achat ou changement de forfait payant pendant une période active la remplace immédiatement et remet
+le quota à zéro. Les limites de requêtes IA sur 15 minutes restent une protection distincte contre les abus.
+
+Avant la production, tester le parcours complet dans le sandbox Konnect. Configurer dans le `.env` du serveur :
+
+- `KONNECT_API_KEY` et `KONNECT_WALLET_ID` depuis le compte marchand Konnect.
+- `KONNECT_API_BASE_URL=https://api.sandbox.konnect.network/api/v2` pour les essais, puis
+  `https://api.konnect.network/api/v2` en production.
+- `PUBLIC_API_URL` : origine HTTPS publique qui expose `/api/billing/konnect/webhook`.
+- `PUBLIC_APP_URL` : origine HTTPS publique du frontend pour le retour du paiement.
+
+Les webhooks ne suffisent pas à confirmer un paiement : le backend demande également les détails du paiement à
+Konnect, puis vérifie la référence, la commande, le montant en millimes et la devise TND avant d'activer le forfait.
+Aucune donnée de carte n'est stockée par ChronaxisQuiz. Le compte marchand doit être vérifié par Konnect.
+
+L'écran `/admin/billing` est réservé au rôle `admin`. Attribuer ce rôle uniquement depuis une opération
+d'administration fiable sur la base de données ; aucune inscription publique ne peut créer un administrateur.
+
+Pour créer le premier admin en local, inscrivez d’abord son adresse via l’inscription normale (elle crée un
+compte enseignant), puis lancez depuis `quizmind-backend` :
+
+```powershell
+npm run admin:promote -- oualid.hamami@gafsa.r-iset.tn
+```
+
+Cette commande ne crée pas de compte et refuse toute base MongoDB distante. Pour promouvoir ce compte sur
+le VPS après déploiement, exécutez-la depuis le dossier backend du serveur avec son `.env` de production :
+
+```bash
+NODE_ENV=production npm run admin:promote -- oualid.hamami@gafsa.r-iset.tn --confirm-production
+```
+
+Elle exige alors la confirmation explicite et ne fonctionne que si MongoDB écoute sur la machine du backend.
+
 ## CI et déploiement OVH
 
 Le workflow `.github/workflows/ci.yml` lance les tests backend et le build frontend sur les pull requests,
@@ -191,5 +230,4 @@ d’appeler Node, npm ou PM2. Le déploiement n’exécute pas de commande sur l
 ## Pistes pour la suite
 
 - Import de PDF de cours (US10) : extraire le texte côté serveur puis le passer en `context`.
-- Gestion des utilisateurs et quotas IA par administrateur (US16).
 - Tests d'intégration des routes avec une base MongoDB de test.

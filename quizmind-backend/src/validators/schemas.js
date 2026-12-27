@@ -75,6 +75,14 @@ export const regenerateSchema = z.object({
   avoid: z.array(z.string().trim().max(500)).max(50).default([]),
 });
 
+export const checkoutSchema = z.object({
+  plan: z.enum(['pro', 'pro_max']),
+});
+
+export const adminPlanSchema = z.object({
+  plan: z.enum(['free', 'pro', 'pro_max']),
+});
+
 export const createSessionSchema = z.object({
   quizId: z.string().regex(/^[a-f\d]{24}$/i, 'Identifiant de quiz invalide'),
 });

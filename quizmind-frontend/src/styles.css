@@ -464,3 +464,15 @@ button.tile:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2p
 /* Joueur : grandes zones tactiles, la grille 2x2 occupe l'écran */
 .game-player .tiles:not(.tiles-one) .tile { min-height: 124px; font-size: 1.1rem; }
 @media (min-width: 641px) { .game-player .tiles:not(.tiles-one) .tile { min-height: 150px; font-size: 1.3rem; } }
+
+.billing-usage, .billing-payment { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.billing-usage > svg { color: var(--primary); flex: none; }
+.billing-usage h2 { margin: 10px 0 4px; }
+.billing-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.billing-plan { min-height: 230px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
+.billing-plan-current { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary), var(--shadow); }
+.billing-price { font-size: 1.6rem; font-weight: 800; margin: 10px 0; }
+.billing-payment-paid { border-color: var(--success); }
+.billing-payment-review { border-color: var(--warning); }
+.billing-note { margin-top: 18px; }
+.admin-plan-select { min-width: 125px; padding: 7px 10px; }

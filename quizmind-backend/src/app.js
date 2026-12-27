@@ -9,6 +9,8 @@ import quizRoutes from './routes/quiz.routes.js';
 import aiRoutes from './routes/ai.routes.js';
 import sessionRoutes from './routes/session.routes.js';
 import examRoutes from './routes/exam.routes.js';
+import billingRoutes from './routes/billing.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 import { notFound, errorHandler } from './middleware/error.js';
 
 export const app = express();
@@ -26,6 +28,8 @@ app.use('/api/quizzes', quizRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/exams', examRoutes);
+app.use('/api/billing', billingRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

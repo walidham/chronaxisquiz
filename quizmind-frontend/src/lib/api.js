@@ -90,6 +90,15 @@ export const api = {
     generate: (b) => request('/api/ai/generate-quiz', { method: 'POST', body: b }),
     regenerate: (b) => request('/api/ai/regenerate-question', { method: 'POST', body: b }),
   },
+  billing: {
+    me: () => request('/api/billing/me'),
+    checkout: (plan) => request('/api/billing/checkout', { method: 'POST', body: { plan } }),
+    payment: (id) => request(`/api/billing/payments/${id}`),
+  },
+  admin: {
+    teachers: () => request('/api/admin/teachers'),
+    updateTeacherPlan: (id, plan) => request(`/api/admin/teachers/${id}/plan`, { method: 'PATCH', body: { plan } }),
+  },
   sessions: {
     create: (quizId) => request('/api/sessions', { method: 'POST', body: { quizId } }),
     list: () => request('/api/sessions'),

@@ -12,6 +12,8 @@ import NotFound from './pages/NotFound.jsx';
 import PublicQuizzes from './pages/PublicQuizzes.jsx';
 import TakeQuiz from './pages/TakeQuiz.jsx';
 import TakeExam from './pages/TakeExam.jsx';
+import Billing from './pages/Billing.jsx';
+import AdminBilling from './pages/AdminBilling.jsx';
 
 function AppLayout() {
   return (
@@ -46,6 +48,8 @@ export default function App() {
         <Route path="/login" element={<AuthForm mode="login" />} />
         <Route path="/register" element={<AuthForm mode="register" />} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
+        <Route path="/admin/billing" element={<ProtectedRoute requiredRole="admin"><AdminBilling /></ProtectedRoute>} />
         <Route path="/quiz/new" element={<ProtectedRoute><QuizEditor /></ProtectedRoute>} />
         <Route path="/quiz/:id/edit" element={<ProtectedRoute><QuizEditor /></ProtectedRoute>} />
         <Route path="/results/:id" element={<ProtectedRoute><Results /></ProtectedRoute>} />
