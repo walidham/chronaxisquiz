@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Sparkles, Play, Pencil, Copy, Trash2, BarChart3, Radio, FileQuestion } from 'lucide-react';
+import { Plus, Sparkles, Play, Pencil, Copy, Trash2, BarChart3, Radio, FileQuestion, ClipboardList, Check, X } from 'lucide-react';
 import { api, errorMessage } from '../lib/api.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatDate, STATUS } from '../lib/format.js';
@@ -12,7 +12,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const toast = useToast();
   const [tab, setTab] = useState('mine');
-  const [data, setData] = useState({ mine: null, public: null, sessions: null });
+  const [data, setData] = useState({ mine: null, public: null, sessions: null, exams: null });
   const [toDelete, setToDelete] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -20,8 +20,14 @@ export default function Dashboard() {
     async (which) => {
       try {
         const res =
-          which === 'mine' ? await api.quizzes.list() : which === 'public' ? await api.quizzes.listPublic() : await api.sessions.list();
-        setData((d) => ({ ...d, [which]: res.quizzes || res.sessions }));
+          which === 'mine'
+            ? await api.quizzes.list()
+            : which === 'public'
+              ? await api.quizzes.listPublic()
+              : which === 'sessions'
+                ? await api.sessions.list()
+                : await api.exams.teacherAttempts();
+        setData((d) => ({ ...d, [which]: res.quizzes || res.sessions || res.attempts }));
       } catch (err) {
         toast.error(errorMessage(err));
         setData((d) => ({ ...d, [which]: [] }));
@@ -67,6 +73,17 @@ export default function Dashboard() {
     setToDelete(null);
   }
 
+  async function reviewExamAttempt(attempt, approve) {
+    try {
+      if (approve) await api.exams.approve(attempt.id);
+      else await api.exams.reject(attempt.id);
+      toast.success(approve ? 'Demande approuvée ; le chronomètre a démarré.' : 'Demande refusée.');
+      load('exams');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
   const list = data[tab];
 
   return (
@@ -90,6 +107,7 @@ export default function Dashboard() {
         {[
           ['mine', 'Mes quiz'],
           ['public', 'Quiz publics'],
+          ['exams', 'Examens'],
           ['sessions', 'Historique des parties'],
         ].map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} className={`tab ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>
@@ -100,6 +118,56 @@ export default function Dashboard() {
 
       {list === null ? (
         <Spinner />
+      ) : tab === 'exams' ? (
+        list.length === 0 ? (
+          <Empty icon={<ClipboardList size={32} />} title="Aucune candidature" text="Les demandes d’accès et les résultats des examens seront affichés ici." />
+        ) : (
+          <div className="card table-card">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Candidat</th>
+                    <th>Examen</th>
+                    <th>Date</th>
+                    <th>Statut / résultat</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((attempt) => (
+                    <tr key={attempt.id}>
+                      <td>
+                        <strong>{attempt.candidate.firstName} {attempt.candidate.lastName}</strong>
+                        <div className="muted small">{attempt.candidate.email}</div>
+                      </td>
+                      <td>{attempt.quizTitle}</td>
+                      <td>{formatDate(attempt.createdAt)}</td>
+                      <td>
+                        <span className={`badge badge-exam-status-${attempt.status}`}>
+                          {attempt.status === 'pending' ? 'En attente' : attempt.status === 'in_progress' ? 'En cours' : attempt.status === 'submitted' ? 'Terminé' : attempt.status === 'expired' ? 'Temps écoulé' : 'Refusé'}
+                        </span>
+                        {attempt.score !== undefined && <div className="muted small">{attempt.score}/{attempt.total} · {attempt.percentage}%</div>}
+                      </td>
+                      <td className="right">
+                        {attempt.status === 'pending' && (
+                          <div className="row tight">
+                            <button className="icon-btn" title="Approuver" aria-label="Approuver" onClick={() => reviewExamAttempt(attempt, true)}>
+                              <Check size={16} />
+                            </button>
+                            <button className="icon-btn danger" title="Refuser" aria-label="Refuser" onClick={() => reviewExamAttempt(attempt, false)}>
+                              <X size={16} />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
       ) : tab === 'sessions' ? (
         list.length === 0 ? (
           <Empty icon={<Radio size={32} />} title="Aucune partie pour l'instant" text="Lancez un quiz pour voir apparaître ici l'historique et les résultats." />

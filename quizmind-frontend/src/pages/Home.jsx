@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Sparkles, Zap, Users } from 'lucide-react';
+import { ArrowRight, Sparkles, Zap, Users, Search } from 'lucide-react';
 import { api, errorMessage } from '../lib/api.js';
 import Logo from '../components/Logo.jsx';
 
@@ -53,6 +53,9 @@ export default function Home() {
           </ul>
           <Link to="/register" className="btn btn-outline">
             Je suis enseignant <ArrowRight size={16} />
+          </Link>
+          <Link to="/quizzes" className="btn btn-ghost">
+            <Search size={16} /> Explorer les quiz publics
           </Link>
         </div>
 

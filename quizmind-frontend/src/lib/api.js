@@ -4,10 +4,11 @@ export const getToken = () => localStorage.getItem('qm_token');
 export const setToken = (t) => (t ? localStorage.setItem('qm_token', t) : localStorage.removeItem('qm_token'));
 export const apiBase = BASE;
 
-async function request(path, { method = 'GET', body, raw = false, formData = false } = {}) {
+async function request(path, { method = 'GET', body, raw = false, formData = false, examToken } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (examToken) headers['X-Exam-Attempt-Token'] = examToken;
   if (body !== undefined && !formData) headers['Content-Type'] = 'application/json';
 
   let res;
@@ -54,6 +55,12 @@ export const api = {
   quizzes: {
     list: () => request('/api/quizzes'),
     listPublic: () => request('/api/quizzes/public'),
+    discover: (filters = {}) => {
+      const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+      return request(`/api/quizzes/discover${params.size ? `?${params}` : ''}`);
+    },
+    getPublic: (id) => request(`/api/quizzes/discover/${id}`),
+    submitPublicAttempt: (id, answers) => request(`/api/quizzes/discover/${id}/submit`, { method: 'POST', body: { answers } }),
     get: (id) => request(`/api/quizzes/${id}`),
     create: (b) => request('/api/quizzes', { method: 'POST', body: b }),
     importPdf(file) {
@@ -64,6 +71,20 @@ export const api = {
     update: (id, b) => request(`/api/quizzes/${id}`, { method: 'PUT', body: b }),
     remove: (id) => request(`/api/quizzes/${id}`, { method: 'DELETE' }),
     duplicate: (id) => request(`/api/quizzes/${id}/duplicate`, { method: 'POST' }),
+  },
+  exams: {
+    getPublicInfo: (quizId) => request(`/api/exams/quizzes/${quizId}`),
+    createAttempt: (quizId, body) => request(`/api/exams/quizzes/${quizId}/attempts`, { method: 'POST', body }),
+    getAttempt: (id, examToken, questionIndex) => {
+      const params = questionIndex === undefined ? '' : `?questionIndex=${questionIndex}`;
+      return request(`/api/exams/attempts/${id}${params}`, { examToken });
+    },
+    saveAnswer: (id, examToken, questionIndex, selectedIndices) =>
+      request(`/api/exams/attempts/${id}/answers`, { method: 'PUT', examToken, body: { questionIndex, selectedIndices } }),
+    submit: (id, examToken) => request(`/api/exams/attempts/${id}/submit`, { method: 'POST', examToken }),
+    teacherAttempts: () => request('/api/exams/teacher/attempts'),
+    approve: (id) => request(`/api/exams/teacher/attempts/${id}/approve`, { method: 'POST' }),
+    reject: (id) => request(`/api/exams/teacher/attempts/${id}/reject`, { method: 'POST' }),
   },
   ai: {
     generate: (b) => request('/api/ai/generate-quiz', { method: 'POST', body: b }),

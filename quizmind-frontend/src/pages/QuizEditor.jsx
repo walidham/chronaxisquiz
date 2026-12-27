@@ -45,7 +45,17 @@ export default function QuizEditor() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [pdfImporting, setPdfImporting] = useState(false);
-  const [meta, setMeta] = useState({ title: '', description: '', language: 'fr', difficulty: 'moyen', isPublic: false, source: 'manual' });
+  const [meta, setMeta] = useState({
+    title: '',
+    description: '',
+    language: 'fr',
+    difficulty: 'moyen',
+    isPublic: false,
+    examMode: false,
+    examDurationMinutes: 60,
+    examAccessMode: 'direct',
+    source: 'manual',
+  });
   const [questions, setQuestions] = useState([emptyQuestion()]);
   const questionsRef = useRef(questions);
   questionsRef.current = questions;
@@ -66,6 +76,9 @@ export default function QuizEditor() {
           language: quiz.language,
           difficulty: quiz.difficulty,
           isPublic: quiz.isPublic,
+          examMode: quiz.examMode || false,
+          examDurationMinutes: quiz.examDurationMinutes || 60,
+          examAccessMode: quiz.examAccessMode || 'direct',
           source: quiz.source,
         });
         setQuestions(quiz.questions.map(({ _id, ...q }) => withKey(q)));
@@ -93,7 +106,12 @@ export default function QuizEditor() {
 
   const touch = () => setDirty(true);
   const setMetaField = (k, v) => {
-    setMeta((m) => ({ ...m, [k]: v }));
+    setMeta((m) => ({
+      ...m,
+      [k]: v,
+      ...(k === 'examMode' && v ? { isPublic: true } : {}),
+      ...(k === 'isPublic' && !v ? { examMode: false } : {}),
+    }));
     touch();
   };
   const updateQuestion = (i, patch) => {
@@ -340,11 +358,52 @@ export default function QuizEditor() {
             </select>
           </label>
           <label className="switch">
-            <input type="checkbox" checked={meta.isPublic} onChange={(e) => setMetaField('isPublic', e.target.checked)} />
+            <input type="checkbox" checked={meta.isPublic} disabled={meta.examMode} onChange={(e) => setMetaField('isPublic', e.target.checked)} />
             <span className="switch-track" />
-            <span>Visible par les autres enseignants</span>
+            <span>Publier dans le catalogue public</span>
           </label>
         </div>
+        <p className="muted small">
+          {meta.isPublic
+            ? 'Tout le monde pourra trouver ce quiz dans le catalogue public.'
+            : 'Ce quiz reste privé et ne sera pas visible dans le catalogue public.'}
+        </p>
+        <label className="switch">
+          <input type="checkbox" checked={meta.examMode} onChange={(e) => setMetaField('examMode', e.target.checked)} />
+          <span className="switch-track" />
+          <span>Mode examen chronométré</span>
+        </label>
+        {meta.examMode && (
+          <>
+            <p className="muted small">
+              L’examen sera public. Le candidat indique son nom, prénom et email ; ses réponses et son résultat seront conservés pour l’enseignant.
+              L’email n’est pas vérifié.
+            </p>
+            <div className="form-row">
+              <label className="field">
+                <span>Durée de l’examen</span>
+                <select
+                  className="input"
+                  value={meta.examDurationMinutes}
+                  onChange={(e) => setMetaField('examDurationMinutes', Number(e.target.value))}
+                >
+                  {[15, 30, 45, 60, 90, 120, 180, 240].map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {minutes >= 60 ? `${minutes / 60} h${minutes > 60 ? '' : ''}` : `${minutes} min`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Accès à l’examen</span>
+                <select className="input" value={meta.examAccessMode} onChange={(e) => setMetaField('examAccessMode', e.target.value)}>
+                  <option value="direct">Accès direct après inscription</option>
+                  <option value="approval">Approbation de l’enseignant requise</option>
+                </select>
+              </label>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="editor-grid">

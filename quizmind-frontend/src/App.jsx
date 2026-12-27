@@ -9,6 +9,9 @@ import HostGame from './pages/HostGame.jsx';
 import PlayGame from './pages/PlayGame.jsx';
 import Results from './pages/Results.jsx';
 import NotFound from './pages/NotFound.jsx';
+import PublicQuizzes from './pages/PublicQuizzes.jsx';
+import TakeQuiz from './pages/TakeQuiz.jsx';
+import TakeExam from './pages/TakeExam.jsx';
 
 function AppLayout() {
   return (
@@ -26,6 +29,8 @@ export default function App() {
     <Routes>
       {/* Écrans de jeu plein écran, sans barre de navigation */}
       <Route path="/play" element={<PlayGame />} />
+      <Route path="/quiz/:id/take" element={<TakeQuiz />} />
+      <Route path="/exam/:id" element={<TakeExam />} />
       <Route
         path="/host/:sessionId"
         element={
@@ -37,6 +42,7 @@ export default function App() {
 
       <Route element={<AppLayout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/quizzes" element={<PublicQuizzes />} />
         <Route path="/login" element={<AuthForm mode="login" />} />
         <Route path="/register" element={<AuthForm mode="register" />} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

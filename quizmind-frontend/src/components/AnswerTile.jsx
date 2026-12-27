@@ -42,6 +42,7 @@ export default function AnswerTile({ index, text, onClick, disabled, state, coun
   return (
     <Tag
       className={`tile tile-${COLORS[index % COLORS.length]} ${state || ''} ${big ? 'tile-big' : ''}`}
+      type={onClick ? 'button' : undefined}
       onClick={onClick}
       disabled={onClick ? disabled : undefined}
     >

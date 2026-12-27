@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, LayoutDashboard, Gamepad2 } from 'lucide-react';
+import { LogOut, LayoutDashboard, Gamepad2, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import Logo from './Logo.jsx';
 
@@ -16,6 +16,9 @@ export default function Navbar() {
         <nav className="nav-links">
           <NavLink to="/" end className="nav-link nav-join">
             <Gamepad2 size={16} /> <span>Rejoindre</span>
+          </NavLink>
+          <NavLink to="/quizzes" className="nav-link">
+            <Search size={16} /> <span>Explorer les quiz</span>
           </NavLink>
           {user ? (
             <>

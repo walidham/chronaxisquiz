@@ -14,6 +14,7 @@ export default function QuizCard({ quiz, actions, author }) {
             </span>
           )}
           {quiz.isPublic && <span className="badge">Public</span>}
+          {quiz.examMode && <span className="badge badge-exam">Examen · {quiz.examDurationMinutes} min</span>}
         </div>
         <h3 className="quiz-title" dir="auto">
           {quiz.title}
@@ -25,9 +26,9 @@ export default function QuizCard({ quiz, actions, author }) {
         )}
       </div>
       <div className="quiz-meta muted">
-        {quiz.questions && (
+        {(quiz.questions || quiz.questionCount !== undefined) && (
           <span>
-            <ListChecks size={14} /> {quiz.questions.length} question{quiz.questions.length > 1 ? 's' : ''}
+            <ListChecks size={14} /> {quiz.questions?.length ?? quiz.questionCount} question{(quiz.questions?.length ?? quiz.questionCount) > 1 ? 's' : ''}
           </span>
         )}
         {author && <span>par {author}</span>}

@@ -2,11 +2,15 @@ import { Router } from 'express';
 import * as c from '../controllers/quiz.controller.js';
 import { protect } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { quizSchema } from '../validators/schemas.js';
+import { publicAttemptSchema, quizSchema } from '../validators/schemas.js';
 import { HttpError } from '../utils/httpError.js';
 import multer from 'multer';
 
 const router = Router();
+router.get('/discover', c.searchPublic);
+router.get('/discover/:id', c.getPublicQuiz);
+router.post('/discover/:id/submit', validate(publicAttemptSchema), c.submitPublicAttempt);
+
 const uploadPdf = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },

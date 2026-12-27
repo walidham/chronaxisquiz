@@ -28,6 +28,9 @@ const quizSchema = new mongoose.Schema(
     language: { type: String, enum: ['fr', 'en', 'ar'], default: 'fr' },
     difficulty: { type: String, enum: ['facile', 'moyen', 'difficile'], default: 'moyen' },
     isPublic: { type: Boolean, default: false },
+    examMode: { type: Boolean, default: false },
+    examDurationMinutes: { type: Number, default: 60, min: 5, max: 240 },
+    examAccessMode: { type: String, enum: ['direct', 'approval'], default: 'direct' },
     source: { type: String, enum: ['manual', 'ai', 'pdf'], default: 'manual' },
     questions: {
       type: [questionSchema],

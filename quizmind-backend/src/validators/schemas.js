@@ -47,8 +47,14 @@ export const quizSchema = z.object({
   language: language.default('fr'),
   difficulty: difficulty.default('moyen'),
   isPublic: z.boolean().default(false),
+  examMode: z.boolean().default(false),
+  examDurationMinutes: z.number().int().min(5).max(240).default(60),
+  examAccessMode: z.enum(['direct', 'approval']).default('direct'),
   source: z.enum(['manual', 'ai', 'pdf']).default('manual'),
   questions: z.array(questionSchema).min(1).max(100),
+}).refine((quiz) => !quiz.examMode || quiz.isPublic, {
+  message: 'Un examen doit être publié pour être accessible aux candidats.',
+  path: ['isPublic'],
 });
 
 export const generateSchema = z.object({
@@ -71,4 +77,26 @@ export const regenerateSchema = z.object({
 
 export const createSessionSchema = z.object({
   quizId: z.string().regex(/^[a-f\d]{24}$/i, 'Identifiant de quiz invalide'),
+});
+
+export const publicAttemptSchema = z.object({
+  answers: z.array(z.array(z.number().int().min(0).max(7)).max(8)).min(1).max(100),
+});
+
+export const publicQuizSearchSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  language: language.optional(),
+  difficulty: difficulty.optional(),
+});
+
+export const createExamAttemptSchema = z.object({
+  firstName: z.string().trim().min(2).max(80),
+  lastName: z.string().trim().min(2).max(80),
+  email: z.string().trim().toLowerCase().email().max(254),
+  consent: z.literal(true),
+});
+
+export const saveExamAnswerSchema = z.object({
+  questionIndex: z.number().int().min(0).max(99),
+  selectedIndices: z.array(z.number().int().min(0).max(7)).max(8),
 });

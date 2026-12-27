@@ -29,8 +29,11 @@ Le backend doit autoriser l'origine du frontend (variable `CLIENT_URL` du backen
 | Route | Description |
 |---|---|
 | `/` | Accueil : rejoindre une partie (code à 6 chiffres + pseudo). `/?pin=123456` pré-remplit le code |
+| `/quizzes` | Catalogue public consultable par tous, avec recherche par titre/description, langue et difficulté |
+| `/quiz/:id/take` | Passer un quiz public sans compte ; score et corrections à la fin, sans enregistrer la tentative |
+| `/exam/:id` | Inscription et passage d’un examen public chronométré, avec pagination, sauvegarde automatique et résultat final |
 | `/login`, `/register` | Connexion et inscription enseignant |
-| `/dashboard` | Mes quiz, quiz publics, historique des parties |
+| `/dashboard` | Mes quiz, quiz publics des enseignants, historique des parties |
 | `/quiz/new`, `/quiz/:id/edit` | Éditeur de quiz : choix unique ou multiples, 2 à 8 choix modifiables, import PDF, génération IA |
 | `/host/:sessionId` | Écran de l'enseignant : salle d'attente (code + QR code), questions, classement, podium |
 | `/play` | Écran du joueur (mobile) : réponses, score et rang après chaque question |
@@ -44,6 +47,9 @@ il faut sélectionner exactement toutes les bonnes réponses pour marquer des po
 L’import PDF accepte les documents textuels (pas les PDF scannés sans OCR). Les réponses correctes
 en gras sont détectées lorsqu’elles sont présentes ; dans un PDF sans corrigé, elles doivent être
 indiquées dans l’éditeur avant l’enregistrement. Un quiz peut contenir jusqu’à 100 questions.
+Dans l’éditeur, publier un quiz le rend visible dans le catalogue public ; les visiteurs peuvent le chercher et le passer sans compte.
+Le mode examen ajoute une durée (5 à 240 minutes), une navigation question par question et le choix d’un démarrage direct ou après approbation par l’enseignant.
+Les candidatures et résultats sont conservés pour l’enseignant ; l’email déclaré n’est pas vérifié et ne prouve pas l’identité du candidat.
 
 ## Structure
 

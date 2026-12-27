@@ -48,6 +48,17 @@ Les routes marquées 🔒 demandent l'en-tête `Authorization: Bearer <token>`.
 | GET | `/api/auth/me` 🔒 | Utilisateur courant |
 | GET | `/api/quizzes` 🔒 | Mes quiz |
 | GET | `/api/quizzes/public` 🔒 | Quiz publics des collègues |
+| GET | `/api/quizzes/discover?q=Scrum&language=fr&difficulty=facile` | Rechercher les quiz publics |
+| GET | `/api/quizzes/discover/:id` | Lire un quiz public sans les réponses correctes |
+| POST | `/api/quizzes/discover/:id/submit` | Corriger une tentative publique sans l’enregistrer |
+| GET | `/api/exams/quizzes/:quizId` | Lire les informations publiques d’un examen (sans ses questions) |
+| POST | `/api/exams/quizzes/:quizId/attempts` | Créer une candidature ou démarrer un examen public |
+| GET | `/api/exams/attempts/:id?questionIndex=0` | Lire une seule question avec le jeton privé reçu à l’inscription |
+| PUT | `/api/exams/attempts/:id/answers` | Enregistrer une réponse pendant l’examen |
+| POST | `/api/exams/attempts/:id/submit` | Terminer et corriger l’examen |
+| GET | `/api/exams/teacher/attempts` 🔒 | Voir les candidatures et résultats des examens personnels |
+| POST | `/api/exams/teacher/attempts/:id/approve` 🔒 | Approuver une candidature (le chronomètre démarre alors) |
+| POST | `/api/exams/teacher/attempts/:id/reject` 🔒 | Refuser une candidature |
 | POST | `/api/quizzes/import-pdf` 🔒 | Importer les questions d’un PDF (`multipart/form-data`, champ `file`, 10 Mo max) |
 | POST | `/api/quizzes` 🔒 | Créer un quiz |
 | GET / PUT / DELETE | `/api/quizzes/:id` 🔒 | Lire, modifier, supprimer |
@@ -85,6 +96,19 @@ Chaque quiz peut contenir jusqu’à 100 questions. Chaque question accepte de 2
 `correctIndices` contient les indices des bonnes réponses (à partir de 0). Les anciens
 quiz utilisant `correctIndex` restent compatibles. Pour une question multi-choix, une réponse
 n'obtient des points que si elle contient exactement toutes les bonnes réponses.
+
+Un enseignant peut publier un quiz depuis l’éditeur (`isPublic: true`). Les visiteurs peuvent alors le retrouver dans le catalogue
+et le passer sans compte. Les réponses correctes et explications ne sont envoyées qu’après la soumission. Les tentatives publiques
+ne sont pas conservées.
+
+### Examens publics
+
+L’enseignant peut activer le mode examen, régler la durée (5 à 240 minutes) et choisir l’accès direct ou l’approbation préalable.
+Le candidat fournit son prénom, son nom et son email, accepte l’enregistrement de sa tentative, puis répond une question à la fois.
+Seule la question demandée est transmise au candidat. Les réponses sont sauvegardées côté serveur au fur et à mesure ; le délai de fin est calculé par le serveur et une tentative arrivée
+à échéance est corrigée automatiquement. Une demande en attente ne consomme pas le temps d’examen : le délai commence à l’approbation.
+Les demandes et résultats sont visibles par l’enseignant et sont supprimés avec le quiz. L’adresse email n’est pas vérifiée et ne
+constitue pas une preuve d’identité.
 
 L’import PDF crée un brouillon dans l’éditeur. Il prend en charge les PDF contenant du texte
 sélectionnable et les réponses correctes mises en gras ; les questions sans corrigé doivent être
