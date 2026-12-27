@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -47,3 +48,93 @@ jobs:
       - name: Build frontend
         working-directory: quizmind-frontend
         run: npm run build
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: chronaxisquiz-frontend-dist
+          path: quizmind-frontend/dist/
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to OVH
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.OVH_DEPLOY_ENABLED == 'true'
+    concurrency:
+      group: chronaxisquiz-production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Download frontend build
+        uses: actions/download-artifact@v4
+        with:
+          name: chronaxisquiz-frontend-dist
+          path: frontend-dist
+      - name: Prepare deployment files
+        env:
+          OVH_HOST: ${{ secrets.OVH_HOST }}
+          OVH_USER: ${{ secrets.OVH_USER }}
+          OVH_SSH_KEY: ${{ secrets.OVH_SSH_KEY }}
+          OVH_KNOWN_HOSTS: ${{ vars.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for name in OVH_HOST OVH_USER OVH_SSH_KEY OVH_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required GitHub secret or variable: $name" >&2
+              exit 1
+            fi
+          done
+
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$OVH_SSH_KEY" | tr -d '\r' > "$HOME/.ssh/ovh_deploy_key"
+          chmod 600 "$HOME/.ssh/ovh_deploy_key"
+          printf '%s\n' "$OVH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          tar -czf "$RUNNER_TEMP/chronaxisquiz-frontend-${GITHUB_SHA}.tar.gz" -C frontend-dist .
+      - name: Deploy backend and frontend
+        env:
+          OVH_HOST: ${{ secrets.OVH_HOST }}
+          OVH_USER: ${{ secrets.OVH_USER }}
+          OVH_SSH_PORT: ${{ vars.OVH_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          SSH_PORT="${OVH_SSH_PORT:-22}"
+          ARCHIVE="$RUNNER_TEMP/chronaxisquiz-frontend-${GITHUB_SHA}.tar.gz"
+          REMOTE_ARCHIVE="/tmp/chronaxisquiz-frontend-${GITHUB_SHA}.tar.gz"
+          SSH_OPTIONS=(-i "$HOME/.ssh/ovh_deploy_key" -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+          SCP_OPTIONS=(-i "$HOME/.ssh/ovh_deploy_key" -P "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+
+          scp "${SCP_OPTIONS[@]}" "$ARCHIVE" "$OVH_USER@$OVH_HOST:$REMOTE_ARCHIVE"
+          ssh "${SSH_OPTIONS[@]}" "$OVH_USER@$OVH_HOST" "GITHUB_SHA='$GITHUB_SHA' REMOTE_ARCHIVE='$REMOTE_ARCHIVE' bash -s" <<'REMOTE'
+          set -euo pipefail
+          trap 'rm -f "$REMOTE_ARCHIVE"' EXIT
+
+          # Source NVM to get access to node and npm
+          export NVM_DIR="$HOME/.nvm"
+          if [ -s "$NVM_DIR/nvm.sh" ]; then
+            . "$NVM_DIR/nvm.sh"
+          else
+            echo "NVM was not found for the deployment user." >&2
+            exit 1
+          fi
+          command -v node >/dev/null
+          command -v npm >/dev/null
+          command -v pm2 >/dev/null
+          pm2 describe chronaxisquiz-api >/dev/null
+
+          cd "$HOME/chronaxisquiz"
+          git pull --ff-only origin main
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "The VPS checkout does not match the CI-tested commit." >&2
+            exit 1
+          fi
+
+          cd quizmind-backend
+          npm ci --omit=dev
+
+          pm2 reload chronaxisquiz-api --update-env
+          curl --fail --silent --show-error http://127.0.0.1:5001/api/health
+
+          mkdir -p /var/www/chronaxisquiz
+          tar -xzf "$REMOTE_ARCHIVE" -C /var/www/chronaxisquiz
+          REMOTE

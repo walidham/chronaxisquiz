@@ -166,6 +166,28 @@ la partie. Les résultats sont enregistrés en base à la fin de la partie.
 Mots de passe hachés (bcrypt), JWT, en-têtes `helmet`, CORS restreint à `CLIENT_URL`, limitation de débit
 sur l'authentification et sur l'IA, validation de toutes les entrées (zod), clés uniquement via `.env`.
 
+## CI et déploiement OVH
+
+Le workflow `.github/workflows/ci.yml` lance les tests backend et le build frontend sur les pull requests,
+les pushs vers `main` et les déclenchements manuels. Après un push ou déclenchement manuel sur `main`
+validé, le déploiement OVH est activé uniquement si la variable de dépôt `OVH_DEPLOY_ENABLED` vaut `true`.
+
+Configurer dans **Settings → Secrets and variables → Actions** :
+
+- Secrets `OVH_HOST`, `OVH_USER` et `OVH_SSH_KEY` (clé privée SSH dédiée ; ne jamais la committer).
+- Variable `OVH_KNOWN_HOSTS` contenant la clé d’hôte SSH vérifiée du serveur.
+- Variable facultative `OVH_SSH_PORT` (valeur par défaut : `22`).
+- Variable `OVH_DEPLOY_ENABLED=true` pour activer le déploiement automatique.
+
+`OVH_KNOWN_HOSTS` doit contenir l’entrée `known_hosts` du serveur correspondant à l’hôte et au port SSH,
+après vérification de son empreinte via une source de confiance.
+
+Le job attend la réussite des tests et du build. Il met à jour le clone `$HOME/chronaxisquiz`, installe les
+dépendances backend, recharge `chronaxisquiz-api` via PM2 et vérifie `/api/health` avant de transférer le
+frontend vers `/var/www/chronaxisquiz/`. L’utilisateur SSH doit pouvoir mettre à jour le clone, écrire dans le
+dossier frontend et administrer son processus PM2. Le job source NVM depuis `$HOME/.nvm/nvm.sh` avant
+d’appeler Node, npm ou PM2. Le déploiement n’exécute pas de commande sur l’autre application du VPS.
+
 ## Pistes pour la suite
 
 - Import de PDF de cours (US10) : extraire le texte côté serveur puis le passer en `context`.
