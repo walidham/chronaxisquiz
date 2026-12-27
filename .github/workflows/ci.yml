@@ -133,7 +133,18 @@ jobs:
           npm ci --omit=dev
 
           pm2 reload chronaxisquiz-api --update-env
-          curl --fail --silent --show-error http://127.0.0.1:5001/api/health
+          for attempt in {1..30}; do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:5001/api/health; then
+              echo "API health check passed."
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              curl --fail --silent --show-error http://127.0.0.1:5001/api/health
+              exit 1
+            fi
+            echo "API is not ready yet (attempt $attempt/30); retrying in 2 seconds."
+            sleep 2
+          done
 
           mkdir -p /var/www/chronaxisquiz
           tar -xzf "$REMOTE_ARCHIVE" -C /var/www/chronaxisquiz
