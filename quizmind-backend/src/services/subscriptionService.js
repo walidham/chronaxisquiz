@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Payment } from '../models/Payment.js';
 import { Subscription } from '../models/Subscription.js';
 import { User } from '../models/User.js';
@@ -18,6 +19,7 @@ export async function ensureSubscription(userId, now = new Date()) {
           periodStart: freePeriod.periodStart,
           periodEnd: freePeriod.periodEnd,
           usedQuestions: 0,
+          aiReservations: [],
           updateSource: 'system',
         },
       },
@@ -41,6 +43,7 @@ export async function ensureSubscription(userId, now = new Date()) {
           periodStart: freePeriod.periodStart,
           periodEnd: freePeriod.periodEnd,
           usedQuestions: 0,
+          aiReservations: [],
           updateSource: 'system',
         },
       }
@@ -55,6 +58,7 @@ export async function ensureSubscription(userId, now = new Date()) {
           periodStart: freePeriod.periodStart,
           periodEnd: freePeriod.periodEnd,
           usedQuestions: 0,
+          aiReservations: [],
           updateSource: 'system',
         },
       }
@@ -85,20 +89,49 @@ export async function getSubscriptionSummary(userId, now = new Date()) {
   return toSubscriptionSummary(await ensureSubscription(userId, now));
 }
 
-export async function reserveAiQuestions(userId, count) {
+export async function reserveAiQuestions(userId, count, reservationId = new mongoose.Types.ObjectId().toString()) {
   const subscription = await ensureSubscription(userId);
   const limit = PLANS[subscription.plan].monthlyQuestionLimit;
+
+  const existingReservation = subscription.aiReservations.find((reservation) => reservation.reservationId === reservationId);
+  if (existingReservation) {
+    if (existingReservation.status !== 'reserved') {
+      throw new Error('Cette réservation de questions IA a déjà été finalisée.');
+    }
+    return {
+      subscriptionId: subscription._id,
+      periodKey: subscription.periodKey,
+      reservedCount: existingReservation.reservedCount,
+      reservationId,
+    };
+  }
+
   const reserved = await Subscription.findOneAndUpdate(
     {
       _id: subscription._id,
       periodKey: subscription.periodKey,
+      'aiReservations.reservationId': { $ne: reservationId },
       $expr: { $lte: [{ $add: ['$usedQuestions', count] }, limit] },
     },
-    { $inc: { usedQuestions: count } },
+    {
+      $inc: { usedQuestions: count },
+      $push: { aiReservations: { reservationId, reservedCount: count, status: 'reserved' } },
+    },
     { returnDocument: 'after' }
   );
 
   if (!reserved) {
+    const currentSubscription = await Subscription.findById(subscription._id);
+    const concurrentReservation = currentSubscription?.aiReservations.find((reservation) => reservation.reservationId === reservationId);
+    if (concurrentReservation?.status === 'reserved') {
+      return {
+        subscriptionId: currentSubscription._id,
+        periodKey: currentSubscription.periodKey,
+        reservedCount: concurrentReservation.reservedCount,
+        reservationId,
+      };
+    }
+
     const current = await ensureSubscription(userId);
     const summary = toSubscriptionSummary(current);
     throw new HttpError(402, 'Votre quota mensuel de questions IA est insuffisant.', {
@@ -111,7 +144,12 @@ export async function reserveAiQuestions(userId, count) {
     });
   }
 
-  return { subscriptionId: reserved._id, periodKey: reserved.periodKey, reservedCount: count };
+  return {
+    subscriptionId: reserved._id,
+    periodKey: reserved.periodKey,
+    reservedCount: count,
+    reservationId,
+  };
 }
 
 export async function settleAiQuestions(reservation, generatedCount) {
@@ -123,11 +161,32 @@ export async function settleAiQuestions(reservation, generatedCount) {
     {
       _id: reservation.subscriptionId,
       periodKey: reservation.periodKey,
-      usedQuestions: { $gte: reservation.reservedCount },
+      aiReservations: {
+        $elemMatch: {
+          reservationId: reservation.reservationId,
+          reservedCount: reservation.reservedCount,
+          status: 'reserved',
+        },
+      },
     },
-    { $inc: { usedQuestions: generatedCount - reservation.reservedCount } }
+    {
+      $inc: { usedQuestions: generatedCount - reservation.reservedCount },
+      $set: {
+        'aiReservations.$.status': 'settled',
+        'aiReservations.$.generatedCount': generatedCount,
+        'aiReservations.$.settledAt': new Date(),
+      },
+    }
   );
-  if (result.matchedCount !== 1) throw new Error('La réservation du quota IA n’a pas pu être finalisée.');
+  if (result.matchedCount === 1) return;
+
+  const subscription = await Subscription.findById(reservation.subscriptionId).select('periodKey aiReservations');
+  const existingReservation = subscription?.aiReservations.find(
+    (item) => item.reservationId === reservation.reservationId
+  );
+  if (!existingReservation) return;
+  if (existingReservation.status === 'settled' && existingReservation.generatedCount === generatedCount) return;
+  throw new Error('La réservation du quota IA n’a pas pu être finalisée.');
 }
 
 export async function activatePaidSubscription(payment) {
@@ -157,6 +216,7 @@ export async function activatePaidSubscription(payment) {
         periodStart: now,
         periodEnd,
         usedQuestions: 0,
+        aiReservations: [],
         lastPayment: payment._id,
         lastUpdatedBy: null,
         updateSource: 'konnect',
@@ -195,6 +255,7 @@ export async function assignPlanByAdmin(userId, planId, adminId) {
         periodStart: period.periodStart,
         periodEnd: period.periodEnd,
         usedQuestions: 0,
+        aiReservations: [],
         lastUpdatedBy: adminId,
         updateSource: 'admin',
       },

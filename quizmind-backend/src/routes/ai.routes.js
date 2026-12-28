@@ -14,8 +14,17 @@ const aiLimiter = rateLimit({
   message: { message: "Trop de générations IA, réessayez dans quelques minutes." },
 });
 
+const aiStatusLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  keyGenerator: (req) => req.user?.id || req.ip,
+  validate: { keyGeneratorIpFallback: false },
+  message: { message: 'Trop de vérifications de génération, patientez un instant.' },
+});
+
 const router = Router();
-router.use(protect, aiLimiter);
-router.post('/generate-quiz', validate(generateSchema), c.generateQuiz);
-router.post('/regenerate-question', validate(regenerateSchema), c.regenerateQuestion);
+router.use(protect);
+router.post('/generate-quiz', aiLimiter, validate(generateSchema), c.generateQuiz);
+router.get('/generate-quiz/:jobId', aiStatusLimiter, c.getGenerationJob);
+router.post('/regenerate-question', aiLimiter, validate(regenerateSchema), c.regenerateQuestion);
 export default router;

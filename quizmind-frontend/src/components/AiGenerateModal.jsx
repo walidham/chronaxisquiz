@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import Modal from './Modal.jsx';
 import { api, errorMessage } from '../lib/api.js';
@@ -13,12 +13,43 @@ export default function AiGenerateModal({ initialTopic = '', initialLanguage = '
   });
   const [showContext, setShowContext] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [generationStatus, setGenerationStatus] = useState('queued');
+  const [generationProgress, setGenerationProgress] = useState({ generated: 0, total: 0 });
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = setInterval(() => setElapsedSeconds((seconds) => seconds + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
+
+  async function waitForGeneration(jobId) {
+    while (true) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const job = await api.ai.generation(jobId);
+      if (job.status === 'completed') return job;
+      if (job.status === 'failed') throw new Error(job.message);
+      setGenerationStatus(job.status);
+      setGenerationProgress({
+        generated: job.generatedCount || 0,
+        total: job.requestedCount || Number(form.count),
+      });
+    }
+  }
+
+  function formatElapsedTime() {
+    if (elapsedSeconds < 60) return `${elapsedSeconds} s`;
+    return `${Math.floor(elapsedSeconds / 60)} min ${elapsedSeconds % 60} s`;
+  }
 
   async function submit(e) {
     e.preventDefault();
     setError('');
+    setGenerationStatus('queued');
+    setGenerationProgress({ generated: 0, total: Number(form.count) });
+    setElapsedSeconds(0);
     if (form.topic.trim().length < 2) return setError('Indiquez le thème du quiz.');
     setBusy(true);
     try {
@@ -29,7 +60,8 @@ export default function AiGenerateModal({ initialTopic = '', initialLanguage = '
         language: form.language,
       };
       if (showContext && form.context.trim()) body.context = form.context.trim();
-      const { draft } = await api.ai.generate(body);
+      const { jobId } = await api.ai.generate(body);
+      const { draft } = await waitForGeneration(jobId);
       onGenerated(draft, form.topic.trim());
     } catch (err) {
       setError(errorMessage(err));
@@ -114,7 +146,35 @@ export default function AiGenerateModal({ initialTopic = '', initialLanguage = '
             )}
           </button>
         </div>
-        {busy && <p className="muted center small">Cela prend généralement 10 à 30 secondes.</p>}
+        {busy && (
+          <div className="ai-generation-status" role="status" aria-live="polite">
+            <p className="muted center small">
+              {generationStatus === 'queued'
+                ? 'Votre demande est en file d’attente…'
+                : generationProgress.generated
+                  ? `${generationProgress.generated} / ${generationProgress.total} questions rédigées`
+                  : 'Le modèle démarre et rédige vos premières questions…'}
+            </p>
+            <div
+              className="ai-generation-track"
+              role="progressbar"
+              aria-label="Progression de la génération"
+              aria-valuemin={0}
+              aria-valuemax={generationProgress.total}
+              aria-valuenow={generationProgress.generated}
+            >
+              <div
+                className="ai-generation-fill"
+                style={{
+                  width: `${generationProgress.total
+                    ? (generationProgress.generated / generationProgress.total) * 100
+                    : 0}%`,
+                }}
+              />
+            </div>
+            <p className="muted center small">Temps écoulé : {formatElapsedTime()}</p>
+          </div>
+        )}
       </form>
     </Modal>
   );

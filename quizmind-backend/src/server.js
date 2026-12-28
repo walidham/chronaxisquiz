@@ -5,12 +5,14 @@ import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
 import { app } from './app.js';
 import { initGameSocket } from './sockets/gameSocket.js';
+import { startAiGenerationWorker } from './services/aiGenerationQueue.js';
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: env.clientUrl, credentials: true } });
 initGameSocket(io);
 
 await connectDB();
+await startAiGenerationWorker();
 server.listen(env.port, () => {
   console.log(`ChronaxisQuiz API prête sur http://localhost:${env.port} (${env.nodeEnv})`);
   if (env.aiProvider === 'ollama') {

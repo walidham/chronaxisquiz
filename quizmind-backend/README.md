@@ -37,9 +37,9 @@ src/
   server.js              point d'entrée (HTTP + Socket.IO + MongoDB)
   app.js                 configuration Express (sécurité, routes)
   config/                variables d'environnement, connexion MongoDB
-  models/                User, Quiz, GameSession (Mongoose)
+  models/                User, Quiz, GameSession, AiGenerationJob (Mongoose)
   routes/ controllers/   API REST
-  services/aiService.js  appel à l'agent IA, validation et mélange des choix
+  services/                 providers IA, file de génération et abonnements
   sockets/gameSocket.js  moteur de jeu temps réel
   middleware/            auth JWT, validation (zod), gestion d'erreurs
   validators/schemas.js  schémas de validation des entrées
@@ -73,7 +73,8 @@ Les routes marquées 🔒 demandent l'en-tête `Authorization: Bearer <token>`.
 | POST | `/api/quizzes` 🔒 | Créer un quiz |
 | GET / PUT / DELETE | `/api/quizzes/:id` 🔒 | Lire, modifier, supprimer |
 | POST | `/api/quizzes/:id/duplicate` 🔒 | Dupliquer |
-| POST | `/api/ai/generate-quiz` 🔒 | Génère un brouillon de QCM (non enregistré) |
+| POST | `/api/ai/generate-quiz` 🔒 | Lance la génération asynchrone d’un brouillon de QCM |
+| GET | `/api/ai/generate-quiz/:jobId` 🔒 | Vérifie l’état d’une génération et récupère le brouillon terminé |
 | POST | `/api/ai/regenerate-question` 🔒 | Régénère une seule question |
 | POST | `/api/sessions` 🔒 | Crée une session et renvoie le code PIN |
 | GET | `/api/sessions` 🔒 | Mes sessions |
@@ -133,12 +134,14 @@ curl -X POST http://localhost:5000/api/ai/generate-quiz \
   -d '{"topic":"Les rôles dans Scrum","count":5,"difficulty":"facile","language":"fr"}'
 ```
 
-La réponse contient un `draft` que l'enseignant relit et corrige, puis enregistre avec
-`POST /api/quizzes`. On peut aussi passer un `context` (texte de cours, 12 000 caractères max)
-pour que les questions soient tirées de ce texte.
-
-Quand `AI_PROVIDER=ollama`, la génération locale utilise le même endpoint et les mêmes quotas de
-questions que le fournisseur Anthropic.
+Le `POST` renvoie immédiatement un `jobId` avec le statut `queued`. Le frontend vérifie ensuite
+`GET /api/ai/generate-quiz/:jobId` jusqu'à réception du brouillon ou d'une erreur. Les tâches sont
+stockées en MongoDB, reprises après un redémarrage du backend et conservées 24 heures après leur fin.
+La réservation du quota est libérée si la génération échoue. Quand `AI_PROVIDER=ollama`, le worker
+traite les générations sans garder une requête HTTP ouverte pendant l'inférence.
+Une fois terminé, le `draft` est relu et corrigé par l'enseignant, puis enregistré avec `POST /api/quizzes`.
+On peut aussi passer un `context` (texte de cours, 12 000 caractères max) pour que les questions soient
+tirées de ce texte.
 
 ## Temps réel (Socket.IO)
 

@@ -4,7 +4,7 @@ export const getToken = () => localStorage.getItem('qm_token');
 export const setToken = (t) => (t ? localStorage.setItem('qm_token', t) : localStorage.removeItem('qm_token'));
 export const apiBase = BASE;
 
-async function request(path, { method = 'GET', body, raw = false, formData = false, examToken } = {}) {
+async function request(path, { method = 'GET', body, raw = false, formData = false, examToken, cache } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -17,6 +17,7 @@ async function request(path, { method = 'GET', body, raw = false, formData = fal
       method,
       headers,
       body: body === undefined ? undefined : formData ? body : JSON.stringify(body),
+      cache,
     });
   } catch {
     throw new Error('Impossible de joindre le serveur. Vérifiez que le backend est démarré.');
@@ -88,6 +89,7 @@ export const api = {
   },
   ai: {
     generate: (b) => request('/api/ai/generate-quiz', { method: 'POST', body: b }),
+    generation: (id) => request(`/api/ai/generate-quiz/${encodeURIComponent(id)}`, { cache: 'no-store' }),
     regenerate: (b) => request('/api/ai/regenerate-question', { method: 'POST', body: b }),
   },
   billing: {
