@@ -4,6 +4,8 @@ import { test } from 'node:test';
 process.env.AI_PROVIDER = 'ollama';
 process.env.OLLAMA_BASE_URL = 'http://ollama.test/';
 process.env.OLLAMA_MODEL = 'qwen3.5:4b';
+process.env.MONGODB_URI ||= 'mongodb://127.0.0.1:27017/quizmind-test';
+process.env.JWT_SECRET ||= 'test-only-secret';
 
 const { generateQuestions } = await import('../src/services/aiService.js');
 
