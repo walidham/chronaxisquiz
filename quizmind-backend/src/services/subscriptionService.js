@@ -95,7 +95,7 @@ export async function reserveAiQuestions(userId, count) {
       $expr: { $lte: [{ $add: ['$usedQuestions', count] }, limit] },
     },
     { $inc: { usedQuestions: count } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!reserved) {
@@ -162,7 +162,7 @@ export async function activatePaidSubscription(payment) {
         updateSource: 'konnect',
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (updated) return updated;
 
@@ -199,7 +199,7 @@ export async function assignPlanByAdmin(userId, planId, adminId) {
         updateSource: 'admin',
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) throw new Error('Le forfait de l’enseignant n’a pas pu être modifié.');
   return updated;

@@ -10,15 +10,25 @@ Prérequis : Node.js 18+ et MongoDB (local ou MongoDB Atlas).
 ```bash
 npm install
 cp .env.example .env      # Windows : copy .env.example .env
-# éditer .env : MONGODB_URI, JWT_SECRET, ANTHROPIC_API_KEY
+# éditer .env : MONGODB_URI, JWT_SECRET et configuration du fournisseur IA
 npm run dev               # serveur avec rechargement automatique
 npm test                  # tests unitaires
 ```
 
 L'API écoute sur `http://localhost:5000`. Test rapide : `GET /api/health`.
 
-La génération par IA nécessite une clé `ANTHROPIC_API_KEY` (https://console.anthropic.com).
-Sans clé, tout le reste fonctionne et les routes `/api/ai/*` répondent 503.
+La génération par IA utilise Anthropic par défaut et nécessite `ANTHROPIC_API_KEY`
+(https://console.anthropic.com). Pour tester Ollama localement, démarrez Ollama et son modèle,
+puis ajoutez ces valeurs dans le `.env` du backend :
+
+```env
+AI_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3.5:4b
+```
+
+Le backend appelle Ollama sur son interface locale ; n'exposez pas le port `11434` sur Internet.
+Pour revenir à Anthropic, définissez `AI_PROVIDER=anthropic`.
 
 ## Structure
 
@@ -126,6 +136,9 @@ curl -X POST http://localhost:5000/api/ai/generate-quiz \
 La réponse contient un `draft` que l'enseignant relit et corrige, puis enregistre avec
 `POST /api/quizzes`. On peut aussi passer un `context` (texte de cours, 12 000 caractères max)
 pour que les questions soient tirées de ce texte.
+
+Quand `AI_PROVIDER=ollama`, la génération locale utilise le même endpoint et les mêmes quotas de
+questions que le fournisseur Anthropic.
 
 ## Temps réel (Socket.IO)
 

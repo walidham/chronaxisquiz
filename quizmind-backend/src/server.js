@@ -13,7 +13,11 @@ initGameSocket(io);
 await connectDB();
 server.listen(env.port, () => {
   console.log(`ChronaxisQuiz API prête sur http://localhost:${env.port} (${env.nodeEnv})`);
-  if (!env.anthropicApiKey) console.warn("ANTHROPIC_API_KEY absente : la génération de QCM par IA est désactivée.");
+  if (env.aiProvider === 'ollama') {
+    console.log(`Génération IA via Ollama : ${env.ollamaModel} (${env.ollamaBaseUrl})`);
+  } else if (!env.anthropicApiKey) {
+    console.warn("ANTHROPIC_API_KEY absente : la génération de QCM par IA est désactivée.");
+  }
 });
 
 async function shutdown(signal) {

@@ -13,6 +13,20 @@ const aiQuestionSchema = z.object({
   explanation: z.string().trim().max(500).optional().default(''),
 });
 const aiResponseSchema = z.array(aiQuestionSchema).min(1);
+const ollamaResponseFormat = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      text: { type: 'string' },
+      choices: { type: 'array', items: { type: 'string' }, minItems: 4, maxItems: 4 },
+      correctIndex: { type: 'integer', minimum: 0, maximum: 3 },
+      explanation: { type: 'string' },
+    },
+    required: ['text', 'choices', 'correctIndex', 'explanation'],
+    additionalProperties: false,
+  },
+};
 
 let client;
 function getClient() {
@@ -21,6 +35,50 @@ function getClient() {
   }
   client ??= new Anthropic({ apiKey: env.anthropicApiKey });
   return client;
+}
+
+async function getOllamaResponse(prompt) {
+  let response;
+  try {
+    response = await fetch(`${env.ollamaBaseUrl.replace(/\/+$/, '')}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(180_000),
+      body: JSON.stringify({
+        model: env.ollamaModel,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: prompt },
+        ],
+        stream: false,
+        format: ollamaResponseFormat,
+        think: false,
+        keep_alive: '5m',
+        options: { temperature: 0.3, num_predict: 6000 },
+      }),
+    });
+  } catch (error) {
+    console.error('Erreur de connexion à Ollama :', error?.message);
+    throw new HttpError(502, "Ollama est momentanément indisponible, vérifiez qu'il est démarré.");
+  }
+
+  if (!response.ok) {
+    console.error('Erreur Ollama :', response.status, response.statusText);
+    throw new HttpError(502, "Ollama n'a pas pu générer les questions.");
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    console.error('Réponse Ollama invalide :', error?.message);
+    throw new HttpError(502, "Ollama a retourné une réponse invalide.");
+  }
+
+  if (typeof result.message?.content !== 'string') {
+    throw new HttpError(502, "Ollama a retourné une réponse invalide.");
+  }
+  return result.message.content;
 }
 
 const SYSTEM_PROMPT = `Tu es un assistant pédagogique qui rédige des QCM (questions à choix multiples) pour des enseignants.
@@ -48,6 +106,14 @@ function buildUserPrompt({ topic, count, difficulty, language, context, avoid })
 }
 
 function extractJsonArray(text) {
+  try {
+    const parsed = JSON.parse(text.trim());
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === 'object' && typeof parsed.text === 'string') return [parsed];
+  } catch {
+    // Keep support for providers that wrap otherwise valid JSON in extra text.
+  }
+
   const start = text.indexOf('[');
   const end = text.lastIndexOf(']');
   if (start === -1 || end === -1 || end < start) throw new Error('Aucun tableau JSON dans la réponse');
@@ -59,28 +125,32 @@ function extractJsonArray(text) {
  * Fait jusqu'à 2 tentatives si la réponse n'est pas un JSON conforme.
  */
 export async function generateQuestions({ topic, count = 10, difficulty = 'moyen', language = 'fr', context, avoid = [] }) {
-  const anthropic = getClient();
   const prompt = buildUserPrompt({ topic, count, difficulty, language, context, avoid });
 
   let lastError;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    let response;
-    try {
-      response = await anthropic.messages.create({
-        model: env.anthropicModel,
-        max_tokens: 6000,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: prompt }],
-      });
-    } catch (err) {
-      console.error('Erreur API IA :', err?.status, err?.message);
-      throw new HttpError(502, "Le service d'IA est momentanément indisponible, réessayez dans un instant.");
-    }
+    let text;
+    if (env.aiProvider === 'ollama') {
+      text = await getOllamaResponse(prompt);
+    } else {
+      let response;
+      try {
+        response = await getClient().messages.create({
+          model: env.anthropicModel,
+          max_tokens: 6000,
+          system: SYSTEM_PROMPT,
+          messages: [{ role: 'user', content: prompt }],
+        });
+      } catch (err) {
+        console.error('Erreur API IA :', err?.status, err?.message);
+        throw new HttpError(502, "Le service d'IA est momentanément indisponible, réessayez dans un instant.");
+      }
 
-    const text = response.content
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text)
-      .join('');
+      text = response.content
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('');
+    }
 
     try {
       const parsed = aiResponseSchema.parse(extractJsonArray(text));

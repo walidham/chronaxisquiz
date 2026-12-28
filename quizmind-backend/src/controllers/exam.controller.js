@@ -168,7 +168,7 @@ export async function approveAttempt(req, res) {
         expiresAt: new Date(now.getTime() + attempt.durationMinutes * 60 * 1000),
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw new HttpError(409, 'Cette demande a déjà été traitée.');
   res.json({ attempt: teacherAttemptPayload(updated) });
@@ -180,7 +180,7 @@ export async function rejectAttempt(req, res) {
   const updated = await ExamAttempt.findOneAndUpdate(
     { _id: attempt._id, owner: req.user.id, status: 'pending' },
     { $set: { status: 'rejected' } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw new HttpError(409, 'Cette demande a déjà été traitée.');
   res.json({ attempt: teacherAttemptPayload(updated) });
